@@ -95,7 +95,7 @@ function seguir(){
   if(etapa===3 && chrome){
     // 4) principal, no navegador Mi (Xiaomi): última combinação.
     var path='/api/abrir?n=4', fim=encodeURIComponent('https://'+PRINCIPAL+'/api/abrir?n=9');
-    var mi='intent://'+PRINCIPAL+path+'#Intent;scheme=https;package=com.mi.globalbrowser;S.browser_fallback_url='+fim+';end';
+    var mi='intent://'+PRINCIPAL+path+'#Intent;scheme=https;package=com.android.browser;S.browser_fallback_url='+fim+';end';
     texto('Falta só mais um passo. Toque no botão verde.');
     acao.innerHTML='<a class="botao" href="'+mi+'">TOQUE AQUI</a>';
     setTimeout(function(){location.href=mi},600);
