@@ -92,6 +92,15 @@ function irChrome(host,n){
 function seguir(){
   if(etapa===1){ if(chrome) location.href='https://'+ANTIGO+'/api/abrir?n=2'; else irChrome(ANTIGO,2); return; }
   if(etapa===2){ if(chrome) location.href='https://'+PRINCIPAL+'/api/abrir?n=3'; else irChrome(ANTIGO,2); return; }
+  if(etapa===3 && chrome){
+    // 4) principal, no navegador Mi (Xiaomi): última combinação.
+    var path='/api/abrir?n=4', fim=encodeURIComponent('https://'+PRINCIPAL+'/api/abrir?n=9');
+    var mi='intent://'+PRINCIPAL+path+'#Intent;scheme=https;package=com.mi.globalbrowser;S.browser_fallback_url='+fim+';end';
+    texto('Falta só mais um passo. Toque no botão verde.');
+    acao.innerHTML='<a class="botao" href="'+mi+'">TOQUE AQUI</a>';
+    setTimeout(function(){location.href=mi},600);
+    return;
+  }
   texto('<span class="ok">Pronto! Seus registros foram enviados.</span><br>Pode fechar.');
 }
 resgatar().then(seguir).catch(function(e){
