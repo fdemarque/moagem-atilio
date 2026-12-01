@@ -98,8 +98,13 @@ export default function App() {
       {error && !inDialog && <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>}
       {notice && <Banner kind="notice" onDismiss={() => setNotice('')}>{notice}</Banner>}
       {/* Each browser keeps its own copy: an empty, unconnected one must say where the data is. */}
-      {state && !view.rows.length && !view.names.length && (syncStatus.kind === 'setup' || syncStatus.kind === 'access') && route.screen !== 'settings' &&
-        <Banner kind="note" action={<Button variant="primary" onClick={() => go({ screen: 'settings' })}>Conectar à planilha</Button>}>Este aparelho ainda não tem registros. Os dados ficam na planilha: conecte este aparelho para baixar todos.</Banner>}
+      {/* Never silent: a device that is not reaching the spreadsheet says so on every screen. */}
+      {state && (syncStatus.kind === 'setup' || syncStatus.kind === 'access') &&
+        <Banner kind="error">ATENÇÃO: este aparelho NÃO está enviando para a planilha. Avise o responsável hoje.{syncStatus.pending ? ` ${syncStatus.pending} registro(s) só neste celular.` : ''}</Banner>}
+      {state && syncStatus.pending > 0 && (syncStatus.kind === 'error' || syncStatus.kind === 'refused') &&
+        <Banner kind="error" action={<Button variant="primary" onClick={() => data.sync.current?.retry()}>Enviar agora</Button>}>{syncStatus.pending} registro(s) ainda não chegaram à planilha. Estão guardados neste celular e serão enviados sozinhos.</Banner>}
+      {state && syncStatus.pending > 0 && syncStatus.kind === 'offline' &&
+        <Banner kind="note">Sem internet: {syncStatus.pending} registro(s) vão para a planilha sozinhos quando a internet voltar.</Banner>}
       {!state && !data.loadError ? <p className="lead">Abrindo os dados deste aparelho…</p> : screen}
     </main>
     {dialog?.kind === 'movement' && <MovementForm module={route.module} client={route.client} row={dialog.row} type={dialog.type} onClose={closeDialog} onSaved={setNotice} />}

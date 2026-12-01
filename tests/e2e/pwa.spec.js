@@ -20,7 +20,8 @@ test('PWA offline: migração, módulos, abas por cliente, CRUD, anexos, relató
   await importJson(page, fixture); await expect(page.getByText(/Importação concluída/)).toBeVisible();
   await expect(page.getByText(/Este aparelho já funciona sem internet/)).toBeVisible();
   await importJson(page, fixture); await expect(page.getByText(/0 registros novos e 0 atualizados/)).toBeVisible();
-  await importJson(page, '{corrompido'); await expect(page.getByRole('alert')).toContainText('corrompido');
+  await importJson(page, '{corrompido'); await expect(page.getByRole('alert').filter({ hasText: 'corrompido' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'NÃO está enviando para a planilha' })).toBeVisible();
 
   await page.getByRole('link', { name: /Moagem Atílio/ }).click();
   // Busca na tela inicial abre o cliente no produto do último registro.

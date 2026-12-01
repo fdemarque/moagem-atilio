@@ -97,3 +97,12 @@ test('código de conexão inválido é recusado sem salvar', async () => {
   assert.throws(() => parseConnectionCode('abc'), /inválido/);
   assert.equal(parseConnectionCode(`https://app/#conectar=${code}`).url, URL_GAS);
 });
+
+test('conexão embutida vale quando o aparelho não tem código salvo', async () => {
+  const { chooseConnection } = await import('../src/lib/sync.js');
+  const embutida = { url: 'https://script.google.com/macros/s/x/exec', token: 'embutido-123456789' };
+  const salva = { url: embutida.url, token: 'salvo-1234567890' };
+  assert.deepEqual(chooseConnection(null, embutida), embutida);
+  assert.deepEqual(chooseConnection(salva, embutida), salva);
+  assert.equal(chooseConnection(null, null), null);
+});

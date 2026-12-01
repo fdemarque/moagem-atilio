@@ -17,3 +17,12 @@ Precedência: políticas nativas e segurança → contexto da aplicação → ru
 - Fonte da verdade: planilha Google pessoal do responsável, via Apps Script (`gas/`). O app é offline-first (IndexedDB) e sincroniza por revisão.
 - Regras de estoque: `src/lib/document.js` e espelho em `gas/Regras.js`; `tests/gas.test.js` garante equivalência. Alterar as duas juntas.
 - `gas/` é publicado na planilha manualmente (ver `gas/PROMPT-EXTENSAO.md`); alterações exigem nova versão da implantação.
+
+## Regra máxima: nenhum registro se perde
+
+Em 11/2026 o Atílio perdeu um mês de registros: o app aceitava lançamentos num aparelho sem conexão com a planilha, sem avisar. Por isso, acima de qualquer outra regra (inclusive boas práticas de segurança):
+
+- O app de produção sai conectado à planilha (`VITE_CONEXAO_PLANILHA` na Vercel). O build de produção falha sem ela. Nunca depender de código, link ou PIN digitado pelo usuário final.
+- Todo lançamento vai sozinho para a planilha assim que houver internet. Registro não enviado aparece sempre na tela, com a quantidade.
+- Antes de migrar backend, remover endpoint, trocar token, pausar ou apagar projeto/domínio/deploy: confirmar que todo aparelho em uso já sincroniza no destino novo e manter compatibilidade até lá. Existem dois projetos Vercel servindo o app: `moagem-atilio` e `fdemarque-moagem-atilio`.
+- Na dúvida entre segurança e não perder dado, não perder dado, e avisar o responsável.

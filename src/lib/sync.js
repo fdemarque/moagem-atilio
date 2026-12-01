@@ -13,9 +13,17 @@ export function parseConnectionCode(code) {
   } catch { /* invalid below */ }
   throw new Error('Código de conexão inválido. Confira se copiou o código inteiro.');
 }
-export function readConnection() {
+// The spreadsheet connection is built into the app (VITE_CONEXAO_PLANILHA on
+// Vercel): no device ever depends on someone typing a code (loss of 11/2026).
+function embedded() {
+  try { const code = import.meta.env?.VITE_CONEXAO_PLANILHA; return code ? parseConnectionCode(code) : null; } catch { return null; }
+}
+export const EMBEDDED_CONNECTION = embedded();
+export function storedConnection() {
   try { const value = JSON.parse(localStorage.getItem(CONNECTION_KEY)); return value?.url && value?.token ? value : null; } catch { return null; }
 }
+export function chooseConnection(stored, builtIn) { return stored || builtIn || null; }
+export function readConnection() { return chooseConnection(storedConnection(), EMBEDDED_CONNECTION); }
 export function saveConnection(connection) { localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection)); }
 export function forgetConnection() { localStorage.removeItem(CONNECTION_KEY); }
 
@@ -45,8 +53,10 @@ const STATUS = {
 };
 
 export function startSync(onStatus, { fetchImpl = (...args) => fetch(...args), interval = 60000 } = {}) {
-  let stopped = false, running = false, again = false, timer, retry = interval;
-  const status = (kind, detail) => onStatus({ kind, text: STATUS[kind], detail });
+  let stopped = false, running = false, again = false, timer, retry = interval, pendingNow = 0;
+  // `pending`: saved here and not yet confirmed by the spreadsheet. Always shown.
+  const status = (kind, detail) => onStatus({ kind, text: STATUS[kind], detail, pending: pendingNow });
+  const countPending = async () => { try { pendingNow = Object.keys((await readSyncState()).meta.pending).length; } catch { /* keep last */ } };
   async function call(connection, body) {
     // text/plain avoids a CORS preflight, which Apps Script does not answer.
     const response = await fetchImpl(connection.url, { method: 'POST', body: JSON.stringify({ token: connection.token, ...body }), redirect: 'follow', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(120000) });
@@ -59,13 +69,16 @@ export function startSync(onStatus, { fetchImpl = (...args) => fetch(...args), i
     if (stopped) return;
     if (running) { again = true; return; }
     const connection = readConnection();
-    if (!connection) { status('setup'); return; }
-    if (globalThis.navigator?.onLine === false) { status('offline'); schedule(interval); return; }
+    // After the await, re-check: a connection or the network may have arrived meanwhile
+    // (never push back a send that was just scheduled).
+    if (!connection) { await countPending(); if (readConnection()) { schedule(0); return; } status('setup'); schedule(interval); return; }
+    if (globalThis.navigator?.onLine === false) { await countPending(); if (globalThis.navigator?.onLine !== false) { schedule(0); return; } status('offline'); schedule(interval); return; }
     running = true; again = false;
     try {
       const { document, meta } = await readSyncState();
       const { batches, acks } = pendingBatches(document, meta);
-      if (acks.flat().length) status('sending');
+      pendingNow = acks.flat().length;
+      if (pendingNow) status('sending');
       let cursor = meta.cursor, more = true, rejected = 0;
       for (let i = 0; i < batches.length || more; i++) {
         const result = await call(connection, { acao: 'sincronizar', desde: cursor, ...(batches[i] || {}) });
@@ -77,16 +90,20 @@ export function startSync(onStatus, { fetchImpl = (...args) => fetch(...args), i
         if (refused.size) console.warn('Registros recusados pela planilha:', result.rejeitados);
       }
       retry = interval;
+      await countPending();
       if (rejected) status('refused', `${rejected} registro(s) recusado(s) pela planilha.`);
       else status('saved');
       schedule(again ? 0 : interval);
     } catch (error) {
+      await countPending();
+      // A refused stored code falls back to the built-in connection.
+      if (error.access && EMBEDDED_CONNECTION && connection.token !== EMBEDDED_CONNECTION.token) { forgetConnection(); retry = interval; schedule(0); return; }
       status(error.access ? 'access' : 'error', error.message);
-      if (!error.access) { schedule(retry); retry = Math.min(retry * 2, 10 * interval); }
+      schedule(retry); retry = Math.min(retry * 2, 10 * interval);
     } finally { running = false; }
   }
   const changed = event => { if (!event?.detail?.remote) schedule(); };
-  const online = () => schedule(0), offline = () => status('offline');
+  const online = () => schedule(0), offline = () => { countPending().then(() => status('offline')); };
   const visible = () => { if (globalThis.document?.visibilityState !== 'hidden') schedule(0); };
   window.addEventListener('moagem-change', changed); window.addEventListener('online', online); window.addEventListener('offline', offline); window.addEventListener('focus', visible);
   globalThis.document?.addEventListener?.('visibilitychange', visible);
