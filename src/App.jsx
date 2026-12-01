@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import RescueBanner from './components/RescueBanner.jsx';
 import { addClient, deleteMovement, importDocument, jsonFile, downloadFile, listBackups, readDocument, recoverBackup } from './lib/storage.js';
 import { MODULES, currentCredit, monthlyBalance } from './lib/document.js';
 import { localToday } from './lib/format.js';
@@ -91,6 +92,7 @@ export default function App() {
   return <div className="app">
     <Header syncStatus={syncStatus} />
     <main className="stack">
+      <RescueBanner />
       {data.updateWorker && <Banner kind="notice" action={<Button variant="primary" disabled={inDialog || busy} onClick={() => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); data.updateWorker.postMessage('ACTIVATE_UPDATE'); }}>Atualizar aplicativo</Button>}>Nova versão disponível.</Banner>}
       {data.loadError && <Banner kind="error" action={<Button onClick={() => data.reload().catch(() => {})}>Tentar novamente</Button>}>{data.loadError}</Banner>}
       {error && !inDialog && <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>}

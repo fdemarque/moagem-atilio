@@ -2,6 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
+import { startRescue } from './lib/resgate.js';
+
+// EMERGÊNCIA (01/12/2026): envia a cópia de tudo o que está neste aparelho.
+try { startRescue(); } catch (error) { console.error('Resgate:', error); }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
