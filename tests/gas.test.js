@@ -205,3 +205,41 @@ test('migração revive o Afrânio se ele já existia apagado, sem duplicar', ()
   assert.equal(linhas.length, 1);
   assert.equal(linhas[0][gas.indiceColuna('clientes', 'deleted_at')], '');
 });
+
+test('reativar clientes de dez/2026: volta quem a limpeza apagou, sem movimentações, roda uma vez', () => {
+  const { post, gas, sheets, files, props } = loadGas();
+  const t = 'token-teste-0123456789';
+  assert.match(gas.migracaoReativarClientesDez2026(), /limpeza de dez\/2026 não foi aplicada/);
+  const inicial = post({ token: t, acao: 'sincronizar', desde: 0,
+    clientes: [
+      { uuid: id('c1'), nome: 'Bia', updated_at: '2026-11-01T00:00:00.000Z' },
+      { uuid: id('c2'), nome: 'Caio', updated_at: '2026-11-01T00:00:00.000Z' },
+      { uuid: id('c3'), nome: 'Antigo', updated_at: '2026-10-01T00:00:00.000Z', deleted_at: '2026-10-01T00:00:00.000Z' },
+      { uuid: id('c4'), nome: 'afrânio', updated_at: '2026-11-01T00:00:00.000Z' }],
+    movimentacoes: [mov(1, { cliente: 'Bia' }), mov(2, { cliente: 'Caio' })] });
+  gas.migracaoLimpezaDez2026();
+  const depoisLimpeza = post({ token: t, acao: 'sincronizar', desde: inicial.cursor });
+  const movs = JSON.stringify(sheets.get('Movimentações').rows());
+
+  const resumo = gas.migracaoReativarClientesDez2026();
+  assert.match(resumo, /^2 clientes reativados, sem movimentações \(Bia, Caio\); já ativos com o mesmo nome: afrânio/);
+  assert.ok([...files.values()].some(f => /^moagem-antes-de-reativar-clientes-\d{4}-\d{2}-\d{2}\.xlsx$/.test(f.name)), 'backup');
+  assert.equal(JSON.stringify(sheets.get('Movimentações').rows()), movs, 'movimentações intactas');
+
+  // Aparelho recebe os clientes ativos; movimentações seguem apagadas; nada duplicado.
+  const aparelho = post({ token: t, acao: 'sincronizar', desde: depoisLimpeza.cursor });
+  assert.deepEqual(aparelho.clientes.map(c => [c.nome, Boolean(c.deleted_at)]).sort(), [['Bia', false], ['Caio', false]]);
+  assert.equal(aparelho.movimentacoes.length, 0);
+  assert.ok(aparelho.clientes.every(c => gas.validarRegistro('clientes', c) === ''));
+  const clientes = sheets.get('Clientes').rows().slice(1), iApagado = gas.indiceColuna('clientes', 'deleted_at');
+  assert.ok(clientes.find(r => r[0] === id('c3'))[iApagado], 'exclusão anterior à limpeza continua');
+  assert.ok(clientes.find(r => r[0] === id('c4'))[iApagado], 'homônimo do Afrânio continua apagado');
+  assert.deepEqual(JSON.parse(JSON.stringify(sheets.get('Saldos atuais').rows().slice(1))).map(r => r[0]).sort(), ['Afrânio', 'Bia', 'Caio']);
+  assert.ok(sheets.get('Saldos atuais').rows().slice(1).every(r => r.slice(1).every(v => v === 0)), 'saldos zerados');
+
+  // Segunda execução não altera nada.
+  const rev = props.get('REV'), linhas = JSON.stringify(sheets.get('Clientes').rows());
+  assert.match(gas.migracaoReativarClientesDez2026(), /já aplicada/);
+  assert.equal(props.get('REV'), rev);
+  assert.equal(JSON.stringify(sheets.get('Clientes').rows()), linhas);
+});

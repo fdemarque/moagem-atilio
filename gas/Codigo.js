@@ -6,7 +6,7 @@ var APP_URL = 'https://moagem-atilio.vercel.app';
 var PASTA_RAIZ = 'Moagem Atílio';
 var LIMITE_RESPOSTA = 20 * 1024 * 1024; // bytes aproximados de fotos por página
 var DIAS_BACKUP = 60;
-var VERSAO = '5'; // conferível em GET /exec
+var VERSAO = '6'; // conferível em GET /exec
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Moagem')
@@ -403,6 +403,56 @@ function migracaoLimpezaDez2026() {
     return detalhe;
   });
   if (!/^Migração já aplicada/.test(resultado)) rotinaDiaria(); // saldos e resumo já sem os apagados
+  console.log(resultado);
+  return resultado;
+}
+
+// Dez/2026 (2): devolve ao app os clientes que a limpeza apagou, sem nenhuma
+// movimentação: elas continuam apagadas e o saldo de cada cliente começa zerado.
+// Executar uma vez pelo editor (Executar → migracaoReativarClientesDez2026).
+// Só revive cliente cujo "Apagado em" veio da limpeza (até 1 h antes do fim
+// registrado em MIGRACAO_LIMPEZA_DEZ_2026); exclusões anteriores ficam como estão.
+// Nome igual ao de um cliente já ativo não é revivido, para não duplicar.
+var MIGRACAO_REATIVAR = 'MIGRACAO_REATIVAR_CLIENTES_DEZ_2026';
+
+function migracaoReativarClientesDez2026() {
+  var resultado = comTrava(function () {
+    var props = PropertiesService.getScriptProperties();
+    var feita = props.getProperty(MIGRACAO_REATIVAR);
+    if (feita) return 'Migração já aplicada em ' + feita + '. Nada foi alterado.';
+    var fimLimpeza = Date.parse(props.getProperty(MIGRACAO_LIMPEZA) || '');
+    if (!fimLimpeza) return 'A limpeza de dez/2026 não foi aplicada nesta planilha. Nada foi alterado.';
+    var inicioLimpeza = fimLimpeza - 3600000;
+    var ss = SpreadsheetApp.getActive();
+    var hoje = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+    var backup = salvarBackup(hoje, 'moagem-antes-de-reativar-clientes-' + hoje + '.xlsx');
+    var rev = Number(props.getProperty('REV') || 0), agora = Date.now();
+    var chave = function (nome) { return String(nome || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase(); };
+
+    var sh = aba('clientes'), tabela = lerTabela('clientes'), ativos = {}, reativados = [], ignorados = [];
+    tabela.forEach(function (i) { if (!i.registro.deleted_at) ativos[chave(i.registro.nome)] = true; });
+    tabela.forEach(function (item) {
+      var r = item.registro, apagado = Date.parse(r.deleted_at || '');
+      if (!apagado || apagado < inicioLimpeza || apagado > fimLimpeza) return;
+      if (ativos[chave(r.nome)]) { ignorados.push(r.nome); return; }
+      var cliente = JSON.parse(JSON.stringify(r));
+      cliente.updated_at = new Date(Math.max(agora, (Date.parse(r.updated_at) || 0) + 1)).toISOString();
+      delete cliente.deleted_at;
+      escreverLinha(sh, item.linha, registroParaLinha('clientes', cliente, ++rev));
+      ativos[chave(r.nome)] = true;
+      reativados.push(r.nome);
+    });
+
+    props.setProperty('REV', String(rev));
+    props.setProperty(MIGRACAO_REATIVAR, new Date().toISOString());
+    SpreadsheetApp.flush();
+    var detalhe = reativados.length + ' clientes reativados, sem movimentações' +
+      (reativados.length ? ' (' + reativados.join(', ') + ')' : '') +
+      (ignorados.length ? '; já ativos com o mesmo nome: ' + ignorados.join(', ') : '') + '. Backup: ' + backup;
+    registrar('Migração: reativar clientes', detalhe);
+    return detalhe;
+  });
+  if (!/^(Migração já aplicada|A limpeza)/.test(resultado)) rotinaDiaria();
   console.log(resultado);
   return resultado;
 }
