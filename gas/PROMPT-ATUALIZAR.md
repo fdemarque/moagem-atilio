@@ -1,19 +1,19 @@
 # Prompt para o Claude no Chrome — atualizar o Apps Script da planilha
 
-Versão 5 (dez/2026): produto Algodão. Mudaram os dois arquivos, `Codigo` e `Regras`.
+Versão 6 (dez/2026): migração que reativa os clientes. Mudou só o `Codigo` (o `Regras` é colado de novo por segurança).
 Publique o Apps Script ANTES de o app com Algodão chegar à Vercel (merge na main): até lá, lançamento de algodão fica pendente no aparelho, recusado pela planilha.
 Se o código ainda não estiver na main, troque `main` pelo nome da branch nos links do passo 1.
 
 ```text
 Tarefa: atualizar o código do Apps Script da planilha "Moagem Atílio — Dados" (minha conta Google pessoal) e publicar na implantação existente, SEM criar implantação nova e SEM mexer nos dados ou na formatação da planilha (as abas são tabelas e devem continuar assim).
 
-1. Abra numa aba nova: https://raw.githubusercontent.com/fdemarque/moagem-atilio/main/gas/Regras.js?v=5
+1. Abra numa aba nova: https://raw.githubusercontent.com/fdemarque/moagem-atilio/main/gas/Regras.js?v=6
    Confira que o texto contém: 'algodao'
    Se não contiver, recarregue com Ctrl+F5 até conter. Não continue sem isso.
    Clique no texto, Ctrl+A, Ctrl+C.
 2. Abra a planilha "Moagem Atílio — Dados" → menu Extensões → Apps Script.
 3. No editor, abra o arquivo "Regras". Clique dentro do código, Ctrl+A, Ctrl+V (sempre colar, nunca digitar). Salve com Ctrl+S.
-4. Abra numa aba nova: https://raw.githubusercontent.com/fdemarque/moagem-atilio/main/gas/Codigo.js?v=5
+4. Abra numa aba nova: https://raw.githubusercontent.com/fdemarque/moagem-atilio/main/gas/Codigo.js?v=6
    Confira que o texto contém exatamente: VERSAO = '6'
    Se não contiver, recarregue com Ctrl+F5 até conter. Clique no texto, Ctrl+A, Ctrl+C.
 5. No editor, abra o arquivo "Codigo". Ctrl+A, Ctrl+V. Salve com Ctrl+S.
