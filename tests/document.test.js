@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyDocument, migrateLegacy, mergeDocuments, validateDocument, monthlyBalance } from '../src/lib/document.js';
+import { emptyDocument, migrateLegacy, mergeDocuments, validateDocument, monthlyBalance, validateRecord, legacyUuid } from '../src/lib/document.js';
 const sample = (id=1, extra={}) => ({ id, cliente:'Pai', tipo_movimentacao:'IN', tipo_sacaria:'granel', quantidade:1000, peso_kg:1000, documentos:[], data_movimentacao:'2026-10-01', criado_em:'2026-10-01T12:00:00Z',...extra });
 test('migração preserva cada campo de clientes e movimentações e é idempotente', () => {
   const raw={clientes:[{id:8,nome:'Pai',criado_em:'2026-09-01T00:00:00Z'}],movimentacoes:[sample()]};
@@ -47,3 +47,11 @@ test('soja e sacarias contam unidades e mantêm crédito entre meses e anos', ()
   }
 });
 test('documento vazio permanece válido',()=>assert.equal(validateDocument(emptyDocument()).schema_version,1));
+test('algodão: entradas e saídas em kg, com decimais, crédito entre meses', () => {
+  const mov=(n,extra)=>({uuid:legacyUuid(`algodao:${n}`),cliente:'Afrânio',modulo:'algodao',tipo_movimentacao:'IN',tipo_sacaria:'unidade',quantidade:120.5,peso_kg:120.5,data_movimentacao:'2026-12-02',documentos:[],updated_at:'2026-12-02T10:00:00.000Z',...extra});
+  const rows=[mov(1),mov(2,{tipo_movimentacao:'OUT',quantidade:20.25,peso_kg:20.25}),mov(3,{tipo_movimentacao:'OUT',quantidade:10,peso_kg:10,data_movimentacao:'2027-01-03'})];
+  rows.forEach(r=>validateRecord('movimentacoes',r));
+  const dez=monthlyBalance(rows,'algodao','2026-12');assert.equal(dez.input,120.5);assert.equal(dez.output,20.25);assert.equal(dez.closing,100.25);
+  const jan=monthlyBalance(rows,'algodao','2027-01');assert.equal(jan.opening,100.25);assert.equal(jan.closing,90.25);
+  assert.throws(()=>validateRecord('movimentacoes',mov(4,{modulo:'soja',quantidade:1.5})),/inteiras/);
+});

@@ -22,7 +22,7 @@ export default function HomeScreen({ month, setMonth, onReport, busy, summary, c
     {clients.length > 0 && <ClientSearch clients={clients} />}
     <section className="card stack" aria-labelledby="general-report">
       <h2 id="general-report">Relatório geral</h2>
-      <p className="muted">Milho, sacarias e soja de todos os clientes em um PDF.</p>
+      <p className="muted">Milho, sacarias, soja e algodão de todos os clientes em um PDF.</p>
       <MonthNav month={month} onChange={setMonth} label="Mês do relatório" />
       <ReportButtons label="relatório geral" busy={busy} onReport={share => onReport(null, null, share)} />
     </section>

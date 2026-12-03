@@ -1,8 +1,23 @@
 // Regras puras, sem serviços Google. Espelho de src/lib/document.js:
 // tests/gas.test.js confere a equivalência. Alterar os dois juntos.
 
-var MODULOS = ['milho', 'sacarias', 'soja'];
-var NOMES_MODULO = { milho: 'Milho (kg)', sacarias: 'Sacarias vazias (unidades)', soja: 'Soja (sacos)' };
+var MODULOS = ['milho', 'sacarias', 'soja', 'algodao'];
+var NOMES_MODULO = { milho: 'Milho (kg)', sacarias: 'Sacarias vazias (unidades)', soja: 'Soja (sacos)', algodao: 'Algodão (kg)' };
+
+// Peso em kg aceita decimais: entrada de milho e algodão. O resto conta unidades inteiras.
+function aceitaDecimal(modulo, tipo) { return modulo === 'algodao' || (modulo === 'milho' && tipo === 'IN'); }
+
+// Mesmo UUID de legacyUuid (src/lib/document.js): um cliente cadastrado aqui e
+// no aparelho com o mesmo nome vira um registro só.
+function uuidDeterministico(valor) {
+  var hex = '';
+  for (var semente = 0; semente < 4; semente++) {
+    var hash = 2166136261 ^ semente;
+    Array.from(valor).forEach(function (c) { hash = Math.imul(hash ^ c.charCodeAt(0), 16777619); });
+    hex += ('00000000' + (hash >>> 0).toString(16)).slice(-8);
+  }
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-5' + hex.slice(13, 16) + '-a' + hex.slice(17, 20) + '-' + hex.slice(20);
+}
 
 // [campo do app, cabeçalho na planilha, tipo]
 var TABELAS = {
@@ -106,11 +121,11 @@ function validarRegistro(entidade, r) {
   if (typeof r.updated_at !== 'string' || !isFinite(Date.parse(r.updated_at))) return 'Atualizado em inválido';
   if (r.deleted_at != null && (!isFinite(Date.parse(r.deleted_at)) || r.deleted_at !== r.updated_at)) return 'Apagado em deve ser igual a Atualizado em';
   if (entidade === 'clientes') return typeof r.nome === 'string' && r.nome.trim() ? '' : 'Nome vazio';
-  if (MODULOS.indexOf(r.modulo) < 0) return 'Módulo deve ser milho, sacarias ou soja';
+  if (MODULOS.indexOf(r.modulo) < 0) return 'Módulo deve ser milho, sacarias, soja ou algodao';
   if (typeof r.cliente !== 'string' || !r.cliente.trim()) return 'Cliente vazio';
   if (r.tipo_movimentacao !== 'IN' && r.tipo_movimentacao !== 'OUT') return 'Operação deve ser Entrada ou Saída';
   if (typeof r.quantidade !== 'number' || !isFinite(r.quantidade) || r.quantidade <= 0) return 'Quantidade inválida';
-  if (!(r.modulo === 'milho' && r.tipo_movimentacao === 'IN') && Math.floor(r.quantidade) !== r.quantidade) return 'Quantidade deve ser inteira';
+  if (!aceitaDecimal(r.modulo, r.tipo_movimentacao) && Math.floor(r.quantidade) !== r.quantidade) return 'Quantidade deve ser inteira';
   if (!dataValida(r.data_movimentacao)) return 'Data inválida (use AAAA-MM-DD)';
   if (r.modulo === 'milho' && ['granel', 'normal', 'pequena'].indexOf(r.tipo_sacaria) < 0) return 'Tipo de saco do milho inválido';
   if (r.peso_kg != null && (typeof r.peso_kg !== 'number' || !isFinite(r.peso_kg) || r.peso_kg < 0)) return 'Peso inválido';

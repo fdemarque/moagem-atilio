@@ -1,6 +1,6 @@
 # Moagem Atílio
 
-PWA offline-first para estoque por cliente em três produtos: milho, sacarias vazias e soja. Os dados ficam no aparelho (IndexedDB) e são sincronizados com uma **planilha Google da conta pessoal do responsável**, que é a fonte organizada e o backup. A Vercel só hospeda o app.
+PWA offline-first para estoque por cliente em quatro produtos: milho, sacarias vazias, soja e algodão. Os dados ficam no aparelho (IndexedDB) e são sincronizados com uma **planilha Google da conta pessoal do responsável**, que é a fonte organizada e o backup. A Vercel só hospeda o app.
 
 ```
 Aparelho (IndexedDB) ──POST texto/JSON──► Apps Script (App da Web) ──► Planilha + Drive
@@ -33,8 +33,9 @@ npm.cmd run test:e2e    # Chromium: offline, abas por cliente, sync entre dois a
 - **Milho:** entrada em kg; saída em sacos de 50 kg ou 25 kg. Outubro/2026 é a base validada do crédito; a partir de novembro/2026, o saldo anterior usa os movimentos desde outubro. Meses anteriores seguem o balanço mensal antigo.
 - **Sacarias vazias:** unidades inteiras.
 - **Soja:** sacos inteiros, contados por unidade.
+- **Algodão:** entradas e saídas em kg, com decimais.
 
-Clientes são compartilhados entre produtos; dentro de um cliente, as abas Milho/Sacarias/Soja mostram o crédito de cada um e trocam de produto mantendo cliente e mês.
+Clientes são compartilhados entre produtos; dentro de um cliente, as abas Milho/Sacarias/Soja/Algodão mostram o crédito de cada um e trocam de produto mantendo cliente e mês.
 
 ## Sincronização
 

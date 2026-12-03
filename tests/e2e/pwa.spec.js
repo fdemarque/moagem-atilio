@@ -73,11 +73,24 @@ test('PWA offline: migração, módulos, abas por cliente, CRUD, anexos, relató
     const pdf = page.waitForEvent('download'); await page.getByRole('button', { name: 'Baixar PDF do cliente' }).click(); expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
     await page.getByRole('link', { name: /Moagem Atílio/ }).click();
   }
+  // Algodão: entradas e saídas em kg, com decimais.
+  await page.getByRole('link', { name: /^Algodão/ }).click();
+  await page.getByRole('link', { name: /Cliente preservado/ }).click();
+  await page.getByLabel('Mês do balanço').fill('2026-10');
+  await page.getByRole('button', { name: 'Entrada', exact: true }).click();
+  await page.getByLabel('Peso (kg)').fill('120.5'); await page.getByLabel('Data do registro').fill('2026-10-01');
+  await page.getByRole('button', { name: 'Salvar registro' }).click(); await expect(page.getByText('Entrada registrada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Saída', exact: true }).click();
+  await page.getByLabel('Peso (kg)').fill('20.25'); await page.getByLabel('Data do registro').fill('2026-10-02');
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.locator('.credit strong')).toHaveText('100,25 kg');
+  await expect(page.getByRole('button', { name: /^Algodão.*100,25 kg/ })).toBeVisible();
+  await page.getByRole('link', { name: /Moagem Atílio/ }).click();
   await page.getByLabel('Mês do relatório').fill('2026-10');
   const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Baixar relatório geral' }).click(); expect((await download).suggestedFilename()).toBe('moagem-geral-2026-10.pdf');
   await page.goto('/#/configuracoes');
   const backup = page.waitForEvent('download'); await page.getByRole('button', { name: 'Exportar dados JSON' }).click(); expect((await backup).suggestedFilename()).toMatch(/\.json$/);
-  await page.goto('/'); await expect(page.getByText('3 registros · 2 clientes')).toBeVisible();
+  await page.goto('/'); await expect(page.getByText('5 registros · 2 clientes')).toBeVisible();
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

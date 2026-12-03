@@ -1,4 +1,6 @@
-export const MODULES = ['milho', 'sacarias', 'soja'];
+export const MODULES = ['milho', 'sacarias', 'soja', 'algodao'];
+// Weight in kg accepts decimals: corn intake and cotton. Everything else is counted in whole units.
+export const decimalAllowed = (module, type) => module === 'algodao' || module === 'milho' && type === 'IN';
 export const SCHEMA = 1;
 export const now = () => new Date().toISOString();
 export function emptyDocument() {
@@ -17,7 +19,7 @@ export function validateRecord(entity, row) {
   assert(typeof row.cliente === 'string' && row.cliente.trim().length > 0, 'Movimentação sem cliente.');
   assert(['IN', 'OUT'].includes(row.tipo_movimentacao), 'Tipo de movimentação inválido.');
   assert(typeof row.quantidade === 'number' && Number.isFinite(row.quantidade) && row.quantidade > 0, 'Quantidade inválida.');
-  assert(row.modulo === 'milho' && row.tipo_movimentacao === 'IN' || Number.isSafeInteger(row.quantidade), 'Informe unidades inteiras.');
+  assert(decimalAllowed(row.modulo, row.tipo_movimentacao) || Number.isSafeInteger(row.quantidade), 'Informe unidades inteiras.');
   assert(validDate(row.data_movimentacao), 'Data de movimentação inválida.');
   assert(row.modulo !== 'milho' || ['granel', 'normal', 'pequena'].includes(row.tipo_sacaria), 'Tipo de saca inválido.');
   assert(row.peso_kg == null || typeof row.peso_kg === 'number' && Number.isFinite(row.peso_kg) && row.peso_kg >= 0, 'Peso inválido.');
@@ -114,5 +116,5 @@ export function currentCredit(rows, module, today) {
   for (const r of rows) if (!r.deleted_at && r.modulo === module && r.data_movimentacao.slice(0, 7) > month) month = r.data_movimentacao.slice(0, 7);
   return monthlyBalance(rows, module, month).closing;
 }
-export const UNITS = { milho: 'kg', sacarias: 'unidades', soja: 'sacos' };
-export const TITLES = { milho: 'Milho', sacarias: 'Sacarias vazias', soja: 'Soja' };
+export const UNITS = { milho: 'kg', sacarias: 'unidades', soja: 'sacos', algodao: 'kg' };
+export const TITLES = { milho: 'Milho', sacarias: 'Sacarias vazias', soja: 'Soja', algodao: 'Algodão' };

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Camera, ImagePlus } from 'lucide-react';
 import Dialog from '../ui/Dialog.jsx';
 import Button from '../ui/Button.jsx';
 import { saveMovement } from '../../lib/storage.js';
-import { TITLES } from '../../lib/document.js';
+import { TITLES, decimalAllowed } from '../../lib/document.js';
 import { formatNumber, localToday } from '../../lib/format.js';
 
 const MAX_SIDE = 1600;
@@ -36,15 +36,16 @@ export default function MovementForm({ module, client, row, type, onClose, onSav
   const [photos, setPhotos] = useState(row?.documentos || []);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const bulk = module === 'milho' && operation === 'IN';
-  const label = bulk ? 'Peso recebido (kg)' : module === 'sacarias' ? 'Quantidade de sacarias vazias' : 'Quantidade de sacos';
+  const weight = decimalAllowed(module, operation);
+  const label = bulk ? 'Peso recebido (kg)' : module === 'algodao' ? 'Peso (kg)' : module === 'sacarias' ? 'Quantidade de sacarias vazias' : 'Quantidade de sacos';
   const sackKg = sack === 'pequena' ? 25 : 50;
   function switchOperation(next) { if (next !== operation) { setOperation(next); setQuantity(''); } }
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
       const count = Number(String(quantity).replace(',', '.'));
-      if (!Number.isFinite(count) || count <= 0 || (!bulk && !Number.isSafeInteger(count))) throw new Error(bulk ? 'Informe um peso maior que zero.' : 'Informe uma quantidade inteira maior que zero.');
-      await saveMovement({ cliente: client, modulo: module, tipo_movimentacao: operation, tipo_sacaria: module === 'milho' ? bulk ? 'granel' : sack : 'unidade', quantidade: count, peso_kg: module === 'milho' ? bulk ? count : count * sackKg : null, data_movimentacao: date, documentos: photos }, row?.uuid);
+      if (!Number.isFinite(count) || count <= 0 || (!weight && !Number.isSafeInteger(count))) throw new Error(weight ? 'Informe um peso maior que zero.' : 'Informe uma quantidade inteira maior que zero.');
+      await saveMovement({ cliente: client, modulo: module, tipo_movimentacao: operation, tipo_sacaria: module === 'milho' ? bulk ? 'granel' : sack : 'unidade', quantidade: count, peso_kg: module === 'milho' ? bulk ? count : count * sackKg : module === 'algodao' ? count : null, data_movimentacao: date, documentos: photos }, row?.uuid);
       onSaved(row ? 'Registro alterado.' : operation === 'IN' ? 'Entrada registrada.' : 'Saída registrada.'); onClose();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
@@ -60,8 +61,8 @@ export default function MovementForm({ module, client, row, type, onClose, onSav
         <Button variant={operation === 'IN' ? 'primary' : 'secondary'} icon={ArrowDown} aria-pressed={operation === 'IN'} disabled={busy} onClick={() => switchOperation('IN')}>Entrada</Button>
         <Button variant={operation === 'OUT' ? 'danger' : 'secondary'} icon={ArrowUp} aria-pressed={operation === 'OUT'} disabled={busy} onClick={() => switchOperation('OUT')}>Saída</Button>
       </div>
-      <label>{label}<input data-autofocus type="number" inputMode={bulk ? 'decimal' : 'numeric'} min={bulk ? '0.001' : '1'} step={bulk ? 'any' : '1'} value={quantity} onChange={e => setQuantity(e.target.value)} required disabled={busy} /></label>
-      <div className="quick-buttons">{(bulk ? [100, 500, 1000] : [1, 10, 50]).map(n => <Button key={n} disabled={busy} aria-label={`Somar ${n}`} onClick={() => setQuantity(String((Number(quantity) || 0) + n))}>+{n}</Button>)}</div>
+      <label>{label}<input data-autofocus type="number" inputMode={weight ? 'decimal' : 'numeric'} min={weight ? '0.001' : '1'} step={weight ? 'any' : '1'} value={quantity} onChange={e => setQuantity(e.target.value)} required disabled={busy} /></label>
+      <div className="quick-buttons">{(weight ? [100, 500, 1000] : [1, 10, 50]).map(n => <Button key={n} disabled={busy} aria-label={`Somar ${n}`} onClick={() => setQuantity(String((Number(quantity) || 0) + n))}>+{n}</Button>)}</div>
       {module === 'milho' && !bulk && <>
         <label>Tamanho do saco<select value={sack} onChange={e => setSack(e.target.value)} disabled={busy}><option value="normal">Normal — 50 kg</option><option value="pequena">Pequeno — 25 kg</option></select></label>
         <p className="banner note">Abate {formatNumber(Number(quantity || 0) * sackKg)} kg do crédito.</p>

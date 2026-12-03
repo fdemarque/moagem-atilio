@@ -15,7 +15,7 @@ Guardar clientes e movimentações em tabelas de uma planilha da conta pessoal d
 5. Edição feita direto na planilha atualiza `Atualizado em`/`Revisão` e chega aos aparelhos.
 6. Rotina diária (06h, America/Sao_Paulo): verifica linhas, marca inválidas, recalcula `Saldos atuais` e `Resumo mensal`, salva cópia .xlsx em `Moagem Atílio/Backups` (60 dias + dia 1 de cada mês) e registra em `Registro`.
 7. Conexão do aparelho por link `#conectar=<código>` ou colando o código. Sem token no Git ou no bundle.
-8. Dentro de um cliente, o usuário troca entre Milho, Sacarias e Soja sem sair do cliente; o botão Voltar do celular navega entre telas.
+8. Dentro de um cliente, o usuário troca entre Milho, Sacarias, Soja e Algodão sem sair do cliente; o botão Voltar do celular navega entre telas.
 
 ## Fora de escopo
 

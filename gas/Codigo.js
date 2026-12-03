@@ -6,7 +6,7 @@ var APP_URL = 'https://moagem-atilio.vercel.app';
 var PASTA_RAIZ = 'Moagem Atílio';
 var LIMITE_RESPOSTA = 20 * 1024 * 1024; // bytes aproximados de fotos por página
 var DIAS_BACKUP = 60;
-var VERSAO = '4'; // conferível em GET /exec
+var VERSAO = '5'; // conferível em GET /exec
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Moagem')
@@ -29,7 +29,7 @@ function instalar() {
       if (c[2] !== 'numero') formatar(sh.getRange(1, i + 1, sh.getMaxRows(), 1), '@');
     });
   });
-  prepararAba(ss, 'Saldos atuais', ['Cliente', NOMES_MODULO.milho, NOMES_MODULO.sacarias, NOMES_MODULO.soja]);
+  prepararAba(ss, 'Saldos atuais', cabecalhoSaldos());
   prepararAba(ss, 'Resumo mensal', ['Mês', 'Cliente', 'Módulo', 'Crédito anterior', 'Entradas', 'Saídas', 'Crédito final']);
   prepararAba(ss, 'Registro', ['Data e hora', 'Ação', 'Detalhe']);
   ['Página1', 'Sheet1', 'Planilha1'].forEach(function (nome) {
@@ -49,6 +49,8 @@ function instalar() {
   registrar('Instalação', 'Abas, pastas, token e rotinas configurados.');
   return 'Instalação concluída.';
 }
+
+function cabecalhoSaldos() { return ['Cliente'].concat(MODULOS.map(function (m) { return NOMES_MODULO[m]; })); }
 
 function prepararAba(ss, nome, cabecalho) {
   var sh = ss.getSheetByName(nome) || ss.insertSheet(nome);
@@ -266,7 +268,9 @@ function rotinaDiaria() {
       var doCliente = movimentos.filter(function (r) { return r.cliente === nome; });
       return [nome].concat(MODULOS.map(function (m) { return creditoAtual(doCliente, m, hoje); }));
     });
-    reescrever(ss.getSheetByName('Saldos atuais'), saldos, 4);
+    // Cabeçalho reescrito: cada produto novo ganha sua coluna sem reinstalar.
+    prepararAba(ss, 'Saldos atuais', cabecalhoSaldos());
+    reescrever(ss.getSheetByName('Saldos atuais'), saldos, MODULOS.length + 1);
     reescrever(ss.getSheetByName('Resumo mensal'), resumoMensal(movimentos, hoje), 7);
     ordenarMovimentacoes();
     var backup = salvarBackup(hoje);
@@ -314,12 +318,13 @@ function ordenarMovimentacoes() {
 }
 
 // Cópia .xlsx da planilha inteira. Mantém 60 dias e o dia 1 de cada mês.
-function salvarBackup(hoje) {
+// Com `nomeAvulso`, a cópia fica fora da limpeza automática.
+function salvarBackup(hoje, nomeAvulso) {
   var ss = SpreadsheetApp.getActive(), destino = pasta('Backups');
   var url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx';
   var resposta = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
   if (resposta.getResponseCode() !== 200) throw new Error('Backup não gerado (HTTP ' + resposta.getResponseCode() + ').');
-  var nome = 'moagem-' + hoje + '.xlsx';
+  var nome = nomeAvulso || 'moagem-' + hoje + '.xlsx';
   var antigos = destino.getFilesByName(nome);
   while (antigos.hasNext()) antigos.next().setTrashed(true);
   destino.createFile(resposta.getBlob().setName(nome));
@@ -330,6 +335,76 @@ function salvarBackup(hoje) {
     if (m && m[2] !== '01' && f.getDateCreated() < limite) f.setTrashed(true);
   }
   return nome;
+}
+
+// ---------- migrações únicas ----------
+
+// Dez/2026: limpa a tela do app sem apagar nada. Executar uma vez pelo editor
+// (Executar → migracaoLimpezaDez2026). Antes, salva uma cópia .xlsx em Backups.
+// Cada registro ativo recebe "Apagado em" (exclusão reversível: apagar a célula
+// restaura o registro) e nova revisão, para os aparelhos receberem a exclusão.
+// Mexe só em "Atualizado em", "Apagado em" e "Revisão". Depois cadastra Afrânio.
+// Lançamento feito antes e ainda não enviado por um aparelho continua chegando.
+var MIGRACAO_LIMPEZA = 'MIGRACAO_LIMPEZA_DEZ_2026';
+var NOVO_CLIENTE = 'Afrânio';
+
+function migracaoLimpezaDez2026() {
+  var resultado = comTrava(function () {
+    var props = PropertiesService.getScriptProperties();
+    var feita = props.getProperty(MIGRACAO_LIMPEZA);
+    if (feita) return 'Migração já aplicada em ' + feita + '. Nada foi alterado.';
+    var ss = SpreadsheetApp.getActive();
+    var hoje = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+    var backup = salvarBackup(hoje, 'moagem-antes-da-limpeza-' + hoje + '.xlsx');
+    var rev = Number(props.getProperty('REV') || 0), agora = Date.now(), total = { clientes: 0, movimentacoes: 0 };
+    var carimbo = function (anterior) { return new Date(Math.max(agora, (Date.parse(anterior) || 0) + 1)).toISOString(); };
+
+    Object.keys(TABELAS).forEach(function (entidade) {
+      var sh = aba(entidade), n = sh.getLastRow() - 1;
+      if (n < 1) return;
+      var iId = indiceColuna(entidade, 'uuid'), iAtual = indiceColuna(entidade, 'updated_at');
+      var iApagado = indiceColuna(entidade, 'deleted_at'), iRev = indiceColuna(entidade, 'rev');
+      var valores = sh.getRange(2, 1, n, TABELAS[entidade].colunas.length).getValues();
+      var atual = [], apagado = [], revisao = [];
+      valores.forEach(function (v) {
+        var a = v[iAtual], d = v[iApagado], r = v[iRev];
+        if (textoCelula(v[iId]) && !textoCelula(d)) {
+          a = d = carimbo(textoCelula(a, 'updated_at'));
+          r = ++rev;
+          total[entidade]++;
+        }
+        atual.push([a]); apagado.push([d]); revisao.push([r]);
+      });
+      sh.getRange(2, iAtual + 1, n, 1).setValues(atual);
+      sh.getRange(2, iApagado + 1, n, 1).setValues(apagado);
+      sh.getRange(2, iRev + 1, n, 1).setValues(revisao);
+    });
+
+    // Afrânio: revive o registro com o mesmo ID, se existir; senão, linha nova.
+    var uuid = uuidDeterministico('cliente:' + NOVO_CLIENTE), sh = aba('clientes');
+    var existente = lerTabela('clientes').filter(function (i) { return i.registro.uuid === uuid; })[0];
+    var cliente = existente ? JSON.parse(JSON.stringify(existente.registro)) : { uuid: uuid };
+    cliente.nome = NOVO_CLIENTE;
+    cliente.updated_at = carimbo(existente && existente.registro.updated_at);
+    delete cliente.deleted_at;
+    var linha = registroParaLinha('clientes', cliente, ++rev);
+    if (existente) escreverLinha(sh, existente.linha, linha);
+    else {
+      var inicio = Math.max(sh.getLastRow(), 1) + 1;
+      if (sh.getMaxRows() < inicio) sh.insertRowsAfter(sh.getMaxRows(), 1);
+      escreverLinha(sh, inicio, linha);
+    }
+
+    props.setProperty('REV', String(rev));
+    props.setProperty(MIGRACAO_LIMPEZA, new Date().toISOString());
+    SpreadsheetApp.flush();
+    var detalhe = total.clientes + ' clientes e ' + total.movimentacoes + ' movimentações marcados como apagados; cliente ' + NOVO_CLIENTE + ' cadastrado. Backup: ' + backup;
+    registrar('Migração: limpeza de dez/2026', detalhe);
+    return detalhe;
+  });
+  if (!/^Migração já aplicada/.test(resultado)) rotinaDiaria(); // saldos e resumo já sem os apagados
+  console.log(resultado);
+  return resultado;
 }
 
 function registrar(acao, detalhe) {

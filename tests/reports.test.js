@@ -12,9 +12,9 @@ const state = { payload: { clientes: [{ uuid: legacyUuid('c'), nome: 'Bia', upda
   row(5, { deleted_at: '2026-11-03T00:00:00.000Z' }),
 ] } };
 
-test('PDF do cliente traz os três produtos, sem coluna de cliente, em ordem de data', () => {
+test('PDF do cliente traz todos os produtos, sem coluna de cliente, em ordem de data', () => {
   const sections = reportSections(state, '2026-11', null, 'Ana');
-  assert.deepEqual(sections.map(s => s.module), ['milho', 'sacarias', 'soja']);
+  assert.deepEqual(sections.map(s => s.module), ['milho', 'sacarias', 'soja', 'algodao']);
   const soja = sections[2];
   assert.ok(!soja.summaryHead.includes('Cliente'));
   assert.deepEqual(soja.summary, [['0', '10', '4', '6']], 'apagado não entra');

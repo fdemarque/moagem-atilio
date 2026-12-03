@@ -74,10 +74,11 @@ textarea { font-family: ui-monospace, monospace; font-size: .9rem; resize: verti
 .module-icon { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: #fff0b6; border-radius: 16px; flex-shrink: 0; color: #6b4a04; }
 .sacarias .module-icon { background: #e3edf9; color: #1d4570; }
 .soja .module-icon { background: #e1efd3; color: #385c1b; }
+.algodao .module-icon { background: #f1ecf7; color: #4f3a6b; }
 .module-card:hover, .client-card:hover { border-color: var(--brand); background: #f3faf2; }
 
 /* Abas de produto: troca sem sair do cliente */
-.module-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.module-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .module-tab { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 750; text-align: center; }
 .module-tab .tab-name { font-size: .95rem; line-height: 1.2; }
 .module-tab .tab-credit { font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
@@ -121,6 +122,7 @@ textarea { font-family: ui-monospace, monospace; font-size: .9rem; resize: verti
 
 @media (min-width: 560px) {
   .balance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .module-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .module-tab .tab-name { font-size: 1.05rem; }
   .module-tab .tab-credit { font-size: .95rem; }
 }
